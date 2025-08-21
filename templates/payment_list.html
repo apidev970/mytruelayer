@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Payments List - TrueLayer</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.6;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 2rem;
+        }
+        .payment-grid {
+            display: grid;
+            gap: 1rem;
+        }
+        .payment-card {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 1rem;
+            transition: transform 0.2s;
+        }
+        .payment-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .status-authorization_required, .status-auth_required { background-color: #fff3cd; color: #856404; }
+        .status-authorized { background-color: #cce5ff; color: #004085; }
+        .status-executed { background-color: #d4edda; color: #155724; }
+        .status-failed { background-color: #f8d7da; color: #721c24; }
+        .status-settled { background-color: #d1ecf1; color: #0c5460; }
+        .reference {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+            color: #718096;
+        }
+        
+        .amount {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #2d3748;
+        }
+        .details {
+            margin-top: 1rem;
+            font-size: 0.875rem;
+            color: #718096;
+        }
+        .user-info {
+            margin-top: 0.5rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid #edf2f7;
+        }
+        .actions {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+        .button {
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+        .button-primary {
+            background-color: #0070f3;
+            color: white;
+            border: none;
+        }
+        .button-secondary {
+            background-color: #718096;
+            color: white;
+            border: none;
+        }
+        .refresh {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background-color: #0070f3;
+            color: white;
+            padding: 1rem;
+            border-radius: 999px;
+            text-decoration: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .error {
+            background-color: #fce8e6;
+            border: 1px solid #ea4335;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+        }
+        .navigation {
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+        }
+        .navigation a {
+            text-decoration: none;
+            color: #0070f3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navigation">
+            <a href="{{ url_for('create_payment_form') }}" class="button button-primary" style="text-decoration: none;">
+                <strong>Create New Payment</strong>
+                <span style="display: block; font-size: 0.8em; opacity: 0.8;">
+                    (Remember: You have 15 minutes to authorize a payment)
+                </span>
+            </a>
+            <a href="{{ url_for('payment_list') }}" class="button button-secondary" style="text-decoration: none;">Refresh List</a>
+        </div>
+        
+        {% set all_expired = true %}
+        {% for p in payments %}
+            {% if p.status != "failed" or p.failure_reason != "expired" %}
+                {% set all_expired = false %}
+            {% endif %}
+        {% endfor %}
+        
+        {% if payments and all_expired %}
+        <div style="margin: 1rem 0; padding: 1rem; background-color: #fff3cd; border: 1px solid #856404; border-radius: 4px; color: #856404;">
+            <strong>Notice:</strong> All payments have expired. You need to create and authorize a new payment within 15 minutes.
+        </div>
+        {% endif %}
+
+        <h1>Payments List</h1>
+        
+        {% if error %}
+        <div class="error">
+            <h3>Error</h3>
+            <pre>{{ error }}</pre>
+        </div>
+        {% endif %}
+
+        <div class="payment-grid">
+            {% for payment in payments %}
+            <div class="payment-card">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                    <div class="amount">
+                        {% if payment.amount_in_minor is defined %}
+                            {{ payment.currency }} {{ "%.2f"|format(payment.amount_in_minor/100) }}
+                        {% else %}
+                            {{ payment.currency }} {{ "%.2f"|format(payment.amount/100) }}
+                        {% endif %}
+                    </div>
+                    <span class="status-badge status-{{ payment.status|replace(' ', '_')|lower }}" title="Click for status info">
+                        {{ payment.status }}
+                        {% if payment.failure_reason %}
+                        ({{ payment.failure_reason }})
+                        {% endif %}
+                        
+                        {% if payment.status == "authorizing" %}
+                        <div class="status-info">
+                            Payment is being authorized. Please complete the bank authorization process.
+                            {% if payment.authorization_flow and payment.authorization_flow.actions %}
+                            <br>Next action: {{ payment.authorization_flow.actions.next.type }}
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        
+                        {% if payment.status == "authorized" %}
+                        <div class="status-info">
+                            Payment has been authorized and is being processed.
+                        </div>
+                        {% endif %}
+                        
+                        {% if payment.status == "executed" %}
+                        <div class="status-info">
+                            Payment has been executed at {{ payment.executed_at }}.
+                            Funds have left the remitter's account.
+                        </div>
+                        {% endif %}
+                        
+                        {% if payment.status == "settled" %}
+                        <div class="status-info">
+                            Payment settled at {{ payment.settled_at }}.
+                            Funds are in your merchant account.
+                        </div>
+                        {% endif %}
+                    </span>
+                </div>
+                
+                <div class="details">
+                    <div>Payment ID: {{ payment.id }}</div>
+                    <div>Created: {{ payment.created_at }}</div>
+                    
+                    {% if payment.status == "failed" and payment.failure_reason == "expired" %}
+                    <div class="failure-info" style="color: #721c24; margin-top: 0.5rem;">
+                        Failed at: {{ payment.failed_at }}<br>
+                        Reason: Payment expired before authorization
+                    </div>
+                    {% endif %}
+                    
+                    {% if payment.user %}
+                    <div class="user-info">
+                        <div>User ID: {{ payment.user.id }}</div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if payment.payment_method %}
+                    <div class="payment-method">
+                        <div>Type: {{ payment.payment_method.type }}</div>
+                        {% if payment.payment_method.provider_selection %}
+                        <div>Provider: {{ payment.payment_method.provider_selection.filter.provider_ids[0] }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="actions">
+                    <a href="{{ url_for('payment_details', payment_id=payment.id) }}" class="button button-primary">View Details</a>
+                    {% if payment.status == 'authorization_required' %}
+                    <a href="{{ url_for('authorize_payment', payment_id=payment.id) }}" class="button button-secondary">Authorize Payment</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <p>No payments found.</p>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

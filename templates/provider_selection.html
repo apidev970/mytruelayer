@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Select Payment Provider - TrueLayer</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 2rem;
+        }
+        .provider-list {
+            display: grid;
+            gap: 1rem;
+        }
+        .provider-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .provider-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .provider-logo {
+            width: 64px;
+            height: 64px;
+            border-radius: 8px;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .provider-info {
+            flex: 1;
+        }
+        .provider-name {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+        }
+        .provider-status {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .provider-schemes {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+            color: #718096;
+        }
+        form {
+            margin: 0;
+        }
+        button {
+            width: 100%;
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Select Your Bank</h1>
+        
+        {% if error %}
+        <div class="error">
+            {{ error }}
+        </div>
+        {% endif %}
+        
+        <div class="provider-list">
+            {% for provider in providers %}
+            <form method="POST" action="{{ url_for('submit_provider_selection', payment_id=payment_id) }}" id="provider-form-{{ provider.id }}">
+                <input type="hidden" name="provider_id" value="{{ provider.id }}">
+                <input type="hidden" name="scheme_id" value="{{ provider.schemes[0].id if provider.schemes else 'faster_payments_service' }}">
+                <button type="submit" onclick="console.log('Submitting provider:', '{{ provider.id }}', 'scheme:', '{{ provider.schemes[0].id if provider.schemes else 'faster_payments_service' }}')">
+                    <div class="provider-card" style="background-color: {{ provider.bg_color }}10">
+                        <div class="provider-logo" style="background-image: url('{{ provider.logo_uri }}')"></div>
+                        <div class="provider-info">
+                            <div class="provider-name">{{ provider.display_name }}</div>
+                            <div class="provider-status">
+                                Status: {{ provider.availability.recommended_status }}
+                            </div>
+                            <div class="provider-schemes">
+                                Available schemes: {{ provider.schemes|map(attribute='id')|join(', ') }}
+                            </div>
+                        </div>
+                    </div>
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>
